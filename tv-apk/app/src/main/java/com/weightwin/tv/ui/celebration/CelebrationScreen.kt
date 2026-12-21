@@ -1,15 +1,10 @@
 package com.weightwin.tv.ui.celebration
 
 import android.content.Context
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
 import android.media.MediaPlayer
 import android.net.Uri
 import com.weightwin.tv.data.SupabaseRepository
 import java.io.File
-import androidx.camera.camera2.interop.Camera2CameraInfo
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop
-import androidx.camera.core.CameraSelector
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -335,24 +330,6 @@ private fun BibimDeliHeader() {
 }
 
 
-
-@OptIn(ExperimentalCamera2Interop::class)
-internal fun resolveUsbCameraSelector(context: Context): CameraSelector {
-    val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-    val externalId = manager.cameraIdList.firstOrNull { id ->
-        manager.getCameraCharacteristics(id)
-            .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_EXTERNAL
-    }
-    return if (externalId != null) {
-        CameraSelector.Builder()
-            .addCameraFilter { infos ->
-                infos.filter { Camera2CameraInfo.from(it).cameraId == externalId }
-            }
-            .build()
-    } else {
-        CameraSelector.DEFAULT_BACK_CAMERA
-    }
-}
 
 // ── Preview ───────────────────────────────────────────────────────────────────
 

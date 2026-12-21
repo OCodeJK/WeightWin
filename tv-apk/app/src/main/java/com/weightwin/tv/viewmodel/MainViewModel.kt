@@ -56,6 +56,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _displayRotation.value = degrees
     }
 
+    private val _cameraZoom = MutableStateFlow(settings.cameraZoom)
+    val cameraZoom: StateFlow<Float> = _cameraZoom.asStateFlow()
+
+    fun setCameraZoom(zoom: Float) {
+        // Round to one decimal so repeated +/- steps don't drift (1.2999 -> 1.3).
+        val rounded = Math.round(zoom * 10f) / 10f
+        settings.cameraZoom = rounded
+        _cameraZoom.value = settings.cameraZoom
+    }
+
     private var slideshowJob: Job? = null
 
     init {
@@ -66,7 +76,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (_screen.value !is AppScreen.Celebration) {
                     pauseSlideshow()
                     _winnerDuration.value = supabase.fetchWinnerDuration()
-                    _totalBowlsGiven.value = supabase.incrementTotalBowlsGiven()
+                    // On failure keep showing the last known total rather than a wrong one.
+                    supabase.incrementTotalBowlsGiven()?.let { _totalBowlsGiven.value = it }
                     _screen.value = AppScreen.Celebration(event.guessedWeight)
                 }
             }
@@ -79,7 +90,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val playlist = supabase.fetchPlaylist()
             val duration = supabase.fetchWinnerDuration()
             _winnerDuration.value = duration
-            _totalBowlsGiven.value = supabase.fetchTotalBowlsGiven()
+            supabase.fetchTotalBowlsGiven()?.let { _totalBowlsGiven.value = it }
             _slideshow.value = SlideshowState(playlist = playlist, currentIndex = 0, isLoading = false)
             if (playlist.isNotEmpty()) startSlideshow()
         }
@@ -147,7 +158,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val playlist = supabase.fetchPlaylist()
             _winnerDuration.value = supabase.fetchWinnerDuration()
-            _totalBowlsGiven.value = supabase.fetchTotalBowlsGiven()
+            supabase.fetchTotalBowlsGiven()?.let { _totalBowlsGiven.value = it }
             supabase.downloadCelebrationSound(getApplication())
             _slideshow.value = _slideshow.value.copy(playlist = playlist, currentIndex = 0)
             pauseSlideshow()

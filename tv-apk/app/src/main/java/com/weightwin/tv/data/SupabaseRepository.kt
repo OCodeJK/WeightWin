@@ -70,7 +70,11 @@ class SupabaseRepository {
         }
     }
 
-    suspend fun fetchTotalBowlsGiven(): Int {
+    /**
+     * Returns the current total, or null if it could not be read. Never guesses 0:
+     * a failed read treated as 0 is what reset the total to 1 on Dec 18.
+     */
+    suspend fun fetchTotalBowlsGiven(): Int? {
         return try {
             val row = client().from("settings")
                 .select {
@@ -79,15 +83,26 @@ class SupabaseRepository {
                 }
                 .decodeList<AppSetting>()
                 .firstOrNull()
-            row?.value?.toIntOrNull() ?: 0
+            val total = row?.value?.toIntOrNull()
+            if (total == null) Log.e(TAG, "fetchTotalBowlsGiven: no usable value, row=$row")
+            total
         } catch (e: Exception) {
             Log.e(TAG, "fetchTotalBowlsGiven failed", e)
-            0
+            null
         }
     }
 
-    suspend fun incrementTotalBowlsGiven(): Int {
-        val next = fetchTotalBowlsGiven() + 1
+    /**
+     * Adds 1 to the total and returns the new total, or null if nothing was saved.
+     * If the current total cannot be read, nothing is written: the win goes uncounted
+     * (total 1 short) instead of overwriting the total with a wrong number.
+     */
+    suspend fun incrementTotalBowlsGiven(): Int? {
+        val current = fetchTotalBowlsGiven() ?: run {
+            Log.e(TAG, "incrementTotalBowlsGiven skipped: current total unknown")
+            return null
+        }
+        val next = current + 1
         return try {
             client().from("settings").upsert(
                 AppSetting(key = "total_bowls_given", value = "$next")
@@ -96,7 +111,7 @@ class SupabaseRepository {
             next
         } catch (e: Exception) {
             Log.e(TAG, "incrementTotalBowlsGiven failed", e)
-            next
+            null
         }
     }
 

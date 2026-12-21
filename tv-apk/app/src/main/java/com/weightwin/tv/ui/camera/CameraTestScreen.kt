@@ -13,12 +13,17 @@ import androidx.compose.ui.unit.sp
 import com.weightwin.tv.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
 
+private const val TEST_SECONDS = 15
+
 @Composable
 fun CameraTestScreen(vm: MainViewModel) {
-    var secondsLeft by remember { mutableStateOf(5) }
+    val cameraZoom by vm.cameraZoom.collectAsState()
+    var secondsLeft by remember { mutableStateOf(TEST_SECONDS) }
 
-    LaunchedEffect(Unit) {
-        repeat(5) {
+    // Restarts whenever the zoom changes, so the test stays open while adjusting.
+    LaunchedEffect(cameraZoom) {
+        secondsLeft = TEST_SECONDS
+        while (secondsLeft > 0) {
             delay(1000)
             secondsLeft--
         }
@@ -40,5 +45,15 @@ fun CameraTestScreen(vm: MainViewModel) {
                 fontSize = 15.sp
             )
         }
+
+        CameraZoomControl(
+            zoom = cameraZoom,
+            onZoomChange = vm::setCameraZoom,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(24.dp)
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        )
     }
 }
