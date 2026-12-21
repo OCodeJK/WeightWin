@@ -1,32 +1,28 @@
 package com.weightwin.tv.ui.navigation
 
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.weightwin.tv.ui.camera.CameraTestScreen
+import com.weightwin.tv.ui.camera.UsbCameraController
 import com.weightwin.tv.ui.celebration.CelebrationScreen
-import com.weightwin.tv.ui.celebration.resolveUsbCameraSelector
 import com.weightwin.tv.ui.settings.SettingsScreen
 import com.weightwin.tv.ui.slideshow.SlideshowScreen
 import com.weightwin.tv.viewmodel.AppScreen
 import com.weightwin.tv.viewmodel.MainViewModel
 
-@OptIn(ExperimentalCamera2Interop::class)
 @Composable
 fun NavGraph(vm: MainViewModel = viewModel()) {
     val screen by vm.screen.collectAsState()
@@ -40,19 +36,19 @@ fun NavGraph(vm: MainViewModel = viewModel()) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        val future = ProcessCameraProvider.getInstance(context)
-        future.addListener({
-            val provider = future.get()
-            val selector = resolveUsbCameraSelector(context)
-            val preview = Preview.Builder().build().also {
-                it.setSurfaceProvider(cameraView.surfaceProvider)
-            }
-            try {
-                provider.unbindAll()
-                provider.bindToLifecycle(lifecycleOwner, selector, preview)
-            } catch (_: Exception) {}
-        }, ContextCompat.getMainExecutor(context))
+    // Keeps the USB camera streaming all day: reconnects after drops and errors.
+    // A restart (only needed if the camera comes back under an unknown ID) is
+    // allowed only while the slideshow is showing, never during a celebration.
+    val latestScreen by rememberUpdatedState(screen)
+    DisposableEffect(lifecycleOwner) {
+        val controller = UsbCameraController(
+            context = context,
+            lifecycleOwner = lifecycleOwner,
+            previewView = cameraView,
+            canRestartApp = { latestScreen is AppScreen.Slideshow },
+        )
+        controller.start()
+        onDispose { controller.stop() }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
