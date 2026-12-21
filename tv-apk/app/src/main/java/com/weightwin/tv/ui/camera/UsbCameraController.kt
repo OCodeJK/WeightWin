@@ -66,10 +66,10 @@ class UsbCameraController(
 
     private val availabilityCallback = object : CameraManager.AvailabilityCallback() {
         override fun onCameraAvailable(cameraId: String) {
-            // A camera (re)appeared. If it is a USB camera and we are not streaming
-            // from it, try straight away instead of waiting for the next retry.
-            if (cameraId != boundCameraId && isExternal(cameraId)) {
-                Log.i(TAG, "USB camera $cameraId became available, binding now")
+            // A camera (re)appeared. If we have no camera, or it is a USB camera we
+            // are not streaming from, try straight away instead of waiting.
+            if (cameraId != boundCameraId && (boundCameraId == null || isExternal(cameraId))) {
+                Log.i(TAG, "Camera $cameraId became available, binding now")
                 scheduleRebind(immediate = true)
             }
         }
@@ -108,9 +108,9 @@ class UsbCameraController(
         val provider = provider ?: return scheduleRebind()
         handler.removeCallbacks(rebindRunnable)
 
-        val externalId = findExternalCameraId()
+        val externalId = findCameraId()
         if (externalId == null) {
-            Log.w(TAG, "No USB camera found, retrying in ${retryDelayMs / 1000}s")
+            Log.w(TAG, "No camera found, retrying in ${retryDelayMs / 1000}s")
             unbind(provider)
             return scheduleRebind()
         }
@@ -232,8 +232,16 @@ class UsbCameraController(
         boundCameraId = null
     }
 
-    private fun findExternalCameraId(): String? = try {
-        cameraManager.cameraIdList.firstOrNull { isExternal(it) }
+    /**
+     * Prefers a camera Android labels as external (USB). Some TV boxes label a USB
+     * camera as back or front instead, so if there is no external one, uses the
+     * first camera listed, as the app did before.
+     */
+    private fun findCameraId(): String? = try {
+        val ids = cameraManager.cameraIdList
+        if (ids.isEmpty()) Log.w(TAG, "Android reports no cameras at all")
+        else Log.d(TAG, "Cameras: " + ids.joinToString { "$it (${lensName(it)})" })
+        ids.firstOrNull { isExternal(it) } ?: ids.firstOrNull()
     } catch (e: Exception) {
         Log.e(TAG, "Could not list cameras", e)
         null
@@ -244,6 +252,17 @@ class UsbCameraController(
             .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_EXTERNAL
     } catch (e: Exception) {
         false
+    }
+
+    private fun lensName(cameraId: String): String = try {
+        when (cameraManager.getCameraCharacteristics(cameraId).get(CameraCharacteristics.LENS_FACING)) {
+            CameraCharacteristics.LENS_FACING_EXTERNAL -> "external"
+            CameraCharacteristics.LENS_FACING_BACK -> "back"
+            CameraCharacteristics.LENS_FACING_FRONT -> "front"
+            else -> "unknown"
+        }
+    } catch (e: Exception) {
+        "unreadable"
     }
 
     private fun isAppVisible(): Boolean =
