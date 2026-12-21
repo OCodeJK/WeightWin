@@ -1,0 +1,4 @@
+-keep class com.weightwin.tv.data.model.** { *; }
+-keep class io.socket.** { *; }
+-dontwarn io.socket.**
+-dontwarn okio.**

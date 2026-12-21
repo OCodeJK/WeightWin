@@ -1,0 +1,44 @@
+package com.weightwin.tv.ui.camera
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.weightwin.tv.viewmodel.MainViewModel
+import kotlinx.coroutines.delay
+
+@Composable
+fun CameraTestScreen(vm: MainViewModel) {
+    var secondsLeft by remember { mutableStateOf(5) }
+
+    LaunchedEffect(Unit) {
+        repeat(5) {
+            delay(1000)
+            secondsLeft--
+        }
+        vm.onCameraTestComplete()
+    }
+
+    // Fully transparent — the full-screen camera from NavGraph shows through underneath
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(24.dp)
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "Camera Test  ·  closing in ${secondsLeft}s",
+                color = Color.White,
+                fontSize = 15.sp
+            )
+        }
+    }
+}
