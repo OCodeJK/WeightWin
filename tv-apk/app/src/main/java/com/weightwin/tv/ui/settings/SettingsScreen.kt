@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.weightwin.tv.data.SettingsRepository
+import com.weightwin.tv.ui.camera.CameraZoomControl
 import com.weightwin.tv.ui.theme.DarkBackground
 import com.weightwin.tv.ui.theme.GoldAccent
 import com.weightwin.tv.viewmodel.MainViewModel
@@ -25,6 +26,7 @@ fun SettingsScreen(vm: MainViewModel) {
     val repo = remember { SettingsRepository(context) }
     val isSyncing by vm.isSyncing.collectAsState()
     val displayRotation by vm.displayRotation.collectAsState()
+    val cameraZoom by vm.cameraZoom.collectAsState()
 
     Box(
         modifier = Modifier
@@ -114,6 +116,16 @@ fun SettingsScreen(vm: MainViewModel) {
                         }
                     }
                 }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Camera Zoom  ·  press Test Camera to adjust while watching the picture",
+                    color = Color.White.copy(alpha = 0.65f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                CameraZoomControl(zoom = cameraZoom, onZoomChange = vm::setCameraZoom)
             }
         }
     }

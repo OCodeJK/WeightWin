@@ -56,6 +56,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _displayRotation.value = degrees
     }
 
+    private val _cameraZoom = MutableStateFlow(settings.cameraZoom)
+    val cameraZoom: StateFlow<Float> = _cameraZoom.asStateFlow()
+
+    fun setCameraZoom(zoom: Float) {
+        // Round to one decimal so repeated +/- steps don't drift (1.2999 -> 1.3).
+        val rounded = Math.round(zoom * 10f) / 10f
+        settings.cameraZoom = rounded
+        _cameraZoom.value = settings.cameraZoom
+    }
+
     private var slideshowJob: Job? = null
 
     init {

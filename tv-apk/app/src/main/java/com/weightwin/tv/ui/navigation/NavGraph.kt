@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -26,6 +27,7 @@ import com.weightwin.tv.viewmodel.MainViewModel
 @Composable
 fun NavGraph(vm: MainViewModel = viewModel()) {
     val screen by vm.screen.collectAsState()
+    val cameraZoom by vm.cameraZoom.collectAsState()
     val context = LocalContext.current
     val lifecycleOwner = context as LifecycleOwner
 
@@ -58,8 +60,13 @@ fun NavGraph(vm: MainViewModel = viewModel()) {
             factory = { cameraView },
             modifier = Modifier
                 .fillMaxSize()
+                .clipToBounds()
                 .graphicsLayer {
                     alpha = if (screen is AppScreen.Celebration || screen is AppScreen.CameraTest) 1f else 0f
+                    // Digital zoom from Settings: enlarge the picture around its centre;
+                    // clipToBounds above crops what falls outside the screen.
+                    scaleX = cameraZoom
+                    scaleY = cameraZoom
                 }
         )
 
