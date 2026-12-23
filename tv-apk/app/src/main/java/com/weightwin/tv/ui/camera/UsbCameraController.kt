@@ -14,6 +14,8 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -133,7 +135,12 @@ class UsbCameraController(
                 infos.filter { Camera2CameraInfo.from(it).cameraId == externalId }
             }
             .build()
-        val preview = Preview.Builder().build().also {
+        // Ask for a widescreen (16:9) picture: it matches the celebration window's
+        // shape, so little is trimmed. Cameras without 16:9 fall back to the closest.
+        val resolution = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+            .build()
+        val preview = Preview.Builder().setResolutionSelector(resolution).build().also {
             it.setSurfaceProvider(previewView.surfaceProvider)
         }
 

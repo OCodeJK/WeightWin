@@ -18,13 +18,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
@@ -42,7 +47,11 @@ import com.weightwin.tv.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
 
 @Composable
-fun CelebrationScreen(vm: MainViewModel, guessedWeight: Double) {
+fun CelebrationScreen(
+    vm: MainViewModel,
+    guessedWeight: Double,
+    onCameraWindow: (Rect) -> Unit = {},
+) {
     val totalSeconds by vm.winnerDuration.collectAsState()
     val totalBowls by vm.totalBowlsGiven.collectAsState()
     var remaining by remember(totalSeconds) { mutableStateOf(totalSeconds) }
@@ -87,8 +96,29 @@ fun CelebrationScreen(vm: MainViewModel, guessedWeight: Double) {
         remaining = remaining,
         progressFraction = progressFraction,
         paused = paused,
-        onPauseToggle = { paused = !paused }
+        onPauseToggle = { paused = !paused },
+        onCameraWindow = onCameraWindow,
     )
+}
+
+/**
+ * Lays out the celebration screen invisibly, without sound or confetti, only to
+ * report where its camera window will be, so NavGraph can put the always-running
+ * camera there before the first win.
+ */
+@Composable
+fun CelebrationCameraWindowProbe(onCameraWindow: (Rect) -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize().alpha(0f)) {
+        CelebrationContent(
+            totalBowls = 0,
+            remaining = 0,
+            progressFraction = 0f,
+            paused = false,
+            onPauseToggle = {},
+            onCameraWindow = onCameraWindow,
+            showConfetti = false,
+        )
+    }
 }
 
 @Composable
@@ -97,11 +127,17 @@ private fun CelebrationContent(
     remaining: Int,
     progressFraction: Float,
     paused: Boolean,
-    onPauseToggle: () -> Unit
+    onPauseToggle: () -> Unit,
+    onCameraWindow: (Rect) -> Unit = {},
+    showConfetti: Boolean = true,
 ) {
+    // Placed before its children, so it is set by the time the camera window
+    // reports its position below.
+    val rootCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
+            .onPlaced { rootCoordinates[0] = it }
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .background(BibimBeige)
     ) {
@@ -162,7 +198,8 @@ private fun CelebrationContent(
 
                 // ── CAMERA PREVIEW ────────────────────────────────────────────
                 // BlendMode.Clear punches a transparent hole through the BibimBeige
-                // layer, revealing the full-screen camera streaming underneath in NavGraph.
+                // layer. NavGraph places the always-running camera exactly behind it,
+                // at the hole's size, so the hole shows the camera's whole picture.
                 Box(
                     modifier = Modifier
                         .weight(0.30f)
@@ -180,6 +217,12 @@ private fun CelebrationContent(
                         Canvas(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .onGloballyPositioned { window ->
+                                    val root = rootCoordinates[0]
+                                    if (root != null && root.isAttached) {
+                                        onCameraWindow(root.localBoundingBoxOf(window, clipBounds = false))
+                                    }
+                                }
                                 .clip(RoundedCornerShape((24 * s).dp))
                         ) {
                             drawRect(color = Color.Black, blendMode = BlendMode.Clear)
@@ -309,7 +352,7 @@ private fun CelebrationContent(
             )
         }
 
-        ConfettiAnimation(modifier = Modifier.fillMaxSize())
+        if (showConfetti) ConfettiAnimation(modifier = Modifier.fillMaxSize())
     }
 }
 
