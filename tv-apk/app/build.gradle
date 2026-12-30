@@ -127,6 +127,10 @@ dependencies {
     implementation "androidx.camera:camera-lifecycle:1.3.4"
     implementation "androidx.camera:camera-view:1.3.4"
 
+    // Direct USB webcam (UVC) access for devices whose camera system doesn't list
+    // USB webcams, such as Xiaomi tablets. TV boxes keep using CameraX above.
+    implementation "com.herohan:UVCAndroid:1.0.13"
+
     // NOTE: com.github.sarxos:webcam-capture is a desktop-only (Java AWT) library and
     // cannot run on Android. UVC USB cameras on Android are accessed via Camera2 API
     // (the TV firmware exposes them as LENS_FACING_EXTERNAL devices).

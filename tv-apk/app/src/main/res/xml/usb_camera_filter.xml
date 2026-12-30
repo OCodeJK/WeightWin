@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- USB webcams (UVC). Video class devices, and composite devices such as webcams
+     with a microphone, which report the "miscellaneous" class. -->
+<resources>
+    <usb-device class="14" />
+    <usb-device class="239" subclass="2" />
+</resources>

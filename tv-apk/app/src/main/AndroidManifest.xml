@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Network -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -11,6 +12,13 @@
     <!-- USB host mode (enumerate UVC devices) -->
     <uses-permission android:name="android.hardware.usb.host" />
 
+    <!-- The USB webcam library asks for these; WeightWin only shows a live preview. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+
     <!-- Keep screen on during slideshow/celebration -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -18,6 +26,9 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.camera.external" android:required="false" />
+    <!-- The USB webcam library declares USB host as required; keep it optional. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false"
+        tools:replace="android:required" />
 
     <!-- Touch is not required on TV -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -34,6 +45,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="unspecified"
             android:resizeableActivity="false"
             android:configChanges="orientation|keyboardHidden|screenSize|uiMode"
@@ -51,6 +63,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+
+            <!-- Lets Android offer WeightWin when a USB webcam is plugged in, and remember
+                 the "always use" choice so the permission question isn't repeated. -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_camera_filter" />
         </activity>
     </application>
 
