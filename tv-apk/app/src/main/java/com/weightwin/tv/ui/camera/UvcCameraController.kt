@@ -16,6 +16,9 @@ import com.herohan.uvcapp.CameraException
 import com.herohan.uvcapp.CameraHelper
 import com.herohan.uvcapp.ICameraHelper
 import com.serenegiant.usb.Size
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 private const val TAG = "UvcCamera"
 
@@ -63,6 +66,35 @@ private fun hasExternalCamera(context: Context): Boolean {
  */
 class UvcCameraController(private val textureView: TextureView) {
 
+    companion object {
+        private val _status = MutableStateFlow<String?>(null)
+
+        /** One-line progress of the USB webcam, shown on Test Camera. Null when not in use. */
+        val status: StateFlow<String?> = _status.asStateFlow()
+    }
+
+    private var stage = "Starting"
+    private var frames = 0L
+
+    private fun setStage(text: String) {
+        stage = text
+        Log.i(TAG, text)
+        publishStatus()
+    }
+
+    private fun publishStatus() {
+        val surface = if (surfaceTexture != null) "screen ready" else "screen not ready"
+        _status.value = "USB webcam: $stage · $surface · frames $frames"
+    }
+
+    private val statusTicker = object : Runnable {
+        override fun run() {
+            if (!started) return
+            publishStatus()
+            handler.postDelayed(this, 1000L)
+        }
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var helper: CameraHelper? = null
     private var device: UsbDevice? = null
@@ -75,7 +107,7 @@ class UvcCameraController(private val textureView: TextureView) {
         override fun onAttach(device: UsbDevice) {
             if (!isWebcam(device)) return
             if (this@UvcCameraController.device != null) return
-            Log.i(TAG, "Webcam attached: ${describe(device)}")
+            setStage("found ${describe(device)}, asking permission")
             this@UvcCameraController.device = device
             helper?.selectDevice(device) // asks for USB permission if needed
         }
@@ -83,7 +115,7 @@ class UvcCameraController(private val textureView: TextureView) {
         override fun onDeviceOpen(device: UsbDevice, isFirstOpen: Boolean) {
             val h = helper ?: return
             val size = pickSize(h.supportedSizeList)
-            Log.i(TAG, "Opening webcam at ${size?.let { "${it.width}x${it.height}" } ?: "default size"}")
+            setStage("permission OK, opening at ${size?.let { "${it.width}x${it.height}" } ?: "default size"}")
             if (size != null) h.openCamera(size) else h.openCamera()
         }
 
@@ -92,35 +124,36 @@ class UvcCameraController(private val textureView: TextureView) {
             cameraOpen = true
             h.startPreview()
             previewSize = h.previewSize
-            Log.i(TAG, "Webcam streaming at ${previewSize?.width}x${previewSize?.height}")
+            setStage("open, streaming ${previewSize?.width}x${previewSize?.height}")
             surfaceTexture?.let { h.addSurface(it, false) }
             applyFillTransform()
         }
 
         override fun onCameraClose(device: UsbDevice) {
-            Log.w(TAG, "Webcam closed")
+            setStage("closed")
             cameraOpen = false
             surfaceTexture?.let { helper?.removeSurface(it) }
         }
 
         override fun onDeviceClose(device: UsbDevice) {
-            Log.w(TAG, "Webcam connection closed")
+            setStage("connection closed")
         }
 
         override fun onDetach(device: UsbDevice) {
             if (device.deviceName != this@UvcCameraController.device?.deviceName) return
-            Log.w(TAG, "Webcam unplugged, waiting for it to come back")
+            setStage("unplugged, waiting")
             this@UvcCameraController.device = null
             cameraOpen = false
         }
 
         override fun onCancel(device: UsbDevice) {
-            Log.w(TAG, "USB permission for the webcam was refused, asking again in 30s")
+            setStage("permission refused, asking again in 30s")
             retrySelect(device, 30_000L)
         }
 
         override fun onError(device: UsbDevice, e: CameraException) {
-            Log.e(TAG, "Webcam error ${e.code}, retrying in 3s", e)
+            Log.e(TAG, "Webcam error", e)
+            setStage("error ${e.code}: ${e.message}, retrying")
             cameraOpen = false
             retrySelect(device, 3_000L)
         }
@@ -130,6 +163,7 @@ class UvcCameraController(private val textureView: TextureView) {
         override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
             surfaceTexture = surface
             if (cameraOpen) helper?.addSurface(surface, false)
+            publishStatus()
             applyFillTransform()
         }
 
@@ -143,7 +177,9 @@ class UvcCameraController(private val textureView: TextureView) {
             return true
         }
 
-        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+            frames++
+        }
     }
 
     fun start() {
@@ -152,7 +188,8 @@ class UvcCameraController(private val textureView: TextureView) {
         textureView.surfaceTextureListener = surfaceListener
         if (textureView.isAvailable) surfaceTexture = textureView.surfaceTexture
         helper = CameraHelper().also { it.setStateCallback(callback) }
-        Log.i(TAG, "Using direct USB webcam access (Android's camera system has no USB camera)")
+        setStage("waiting for webcam (plug it in)")
+        handler.post(statusTicker)
     }
 
     fun stop() {
@@ -163,6 +200,7 @@ class UvcCameraController(private val textureView: TextureView) {
         helper = null
         device = null
         cameraOpen = false
+        _status.value = null
     }
 
     private fun retrySelect(device: UsbDevice, delayMs: Long) {

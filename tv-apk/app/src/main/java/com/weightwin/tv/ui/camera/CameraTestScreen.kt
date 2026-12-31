@@ -18,6 +18,7 @@ private const val TEST_SECONDS = 15
 @Composable
 fun CameraTestScreen(vm: MainViewModel) {
     val cameraZoom by vm.cameraZoom.collectAsState()
+    val usbStatus by UvcCameraController.status.collectAsState()
     var secondsLeft by remember { mutableStateOf(TEST_SECONDS) }
 
     // Restarts whenever the zoom changes, so the test stays open while adjusting.
@@ -44,6 +45,19 @@ fun CameraTestScreen(vm: MainViewModel) {
                 color = Color.White,
                 fontSize = 15.sp
             )
+        }
+
+        // Direct USB webcam progress (tablets), so problems can be read off the screen.
+        usbStatus?.let { status ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(24.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(text = status, color = Color.White, fontSize = 15.sp)
+            }
         }
 
         CameraZoomControl(
